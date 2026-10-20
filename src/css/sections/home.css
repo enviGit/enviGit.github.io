@@ -446,3 +446,27 @@ html.hero-mask .hero-terminal-body p.on {
     mix-blend-mode: overlay;
     background-size: 160px 160px;
 }
+
+/* Touch devices: drop the expensive blend layers and heavy blur over the
+   animated hero so scrolling stays smooth. */
+@media (hover: none) {
+    .mask-grain,
+    .mask-floor {
+        display: none;
+    }
+
+    .mask-stage svg {
+        transform: translateZ(0);
+    }
+
+    html.hero-mask .glass-nav {
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
+    html.hero-mask .hero-terminal-wrap,
+    html.hero-mask .hero-terminal {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}

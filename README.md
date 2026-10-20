@@ -31,7 +31,7 @@ A simulated terminal with a real command parser and virtual file system. Not a g
 - Drag to reposition, command history with arrow navigation
 
 ### 🎨 UI/UX & Animations
-- **Name-Mask Hero:** The name is an SVG mask over the photo. Scrolling the pinned hero zooms through the final "I" until the photo fills the screen, a `whoami` terminal card types itself in, then it fades into About. Static under reduced motion; without JS the classic hero layout stays.
+- **Name-Mask Hero:** The name is an SVG mask over the photo. Scrolling the pinned hero zooms through the final "I" until the photo fills the screen, a `whoami` terminal card types itself in, then it fades into About. Static under reduced motion; without JS the classic hero layout stays. On touch devices the grain and blend layers are dropped to keep scrolling smooth.
 - **Bento Grid About:** Glass tiles for the bio and a grouped tech stack (languages, platforms, e-commerce, domain) with highlighted daily drivers
 - **Liquid Nav Pill:** The active-tab indicator stretches into a "bridge" spanning both the old and new tab before contracting into place, instead of a plain slide
 - **3D Project Slider:** Scroll-driven on desktop, swipe-driven on mobile with gesture intent detection, synced to real scroll position (dragging the slider no longer desyncs from the page scroll)
@@ -126,7 +126,8 @@ There are two copies of every stylesheet and script:
 │   │   ├── Geist-Variable.woff2
 │   │   └── JetBrainsMono-Bold.woff2
 │   ├── img/
-│   │   ├── me-hero.webp        # 2400px hero photo, green duotone baked in
+│   │   ├── logo.svg
+│   │   ├── me-hero.webp
 │   │   ├── me-large.webp
 │   │   ├── me-medium.webp
 │   │   ├── me-small.webp

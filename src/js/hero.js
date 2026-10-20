@@ -17,11 +17,10 @@ function initHeroMask() {
     const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const isReduced = () => document.body.classList.contains("motion-reduced");
 
-    // Scroll progress (0..1) through the pinned #home section.
-    const progress = () => {
-        const range = home.offsetHeight - window.innerHeight;
-        return range > 0 ? clamp01(-home.getBoundingClientRect().top / range) : 0;
-    };
+    // Scroll progress (0..1) through the pinned #home section. The range is
+    // cached in layout(): innerHeight changes with the mobile URL bar mid-scroll.
+    let scrollRange = 0;
+    const progress = () => (scrollRange > 0 ? clamp01(-home.getBoundingClientRect().top / scrollRange) : 0);
 
     // The whoami card lands on the full-screen photo near the end of the zoom.
     // initVisibility() writes inline opacity on elements visible at load, so the
@@ -76,6 +75,7 @@ function initHeroMask() {
     let focus = { x: 0, y: 0 }; // where the face sits on screen
     let nameBandY = 0; // vertical centre of the "PAWEŁ" letters
     let lastText = null;
+    let wasOpen = false;
 
     // Small tileable noise texture for film grain.
     function makeGrain() {
@@ -122,6 +122,7 @@ function initHeroMask() {
     function layout() {
         const vw = container.clientWidth;
         const vh = container.clientHeight;
+        scrollRange = home.offsetHeight - vh;
         svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
         rects.forEach((r) => {
             r.setAttribute("width", vw);
@@ -147,12 +148,13 @@ function initHeroMask() {
         lastText = fillGroup.querySelectorAll("text")[1];
 
         placePhoto(vw, vh);
+        updateOrigin();
         // Enough scale for the stem (~0.2em wide) to cover the screen.
         maxScale = (Math.max(vw, vh) / (size * 0.2)) * 1.3;
         requestRender();
     }
 
-    // Read live so a late font swap can never leave the zoom on the wrong spot.
+    // Measured in layout() (re-run on font swap), never per frame: getExtentOfChar forces layout.
     function updateOrigin() {
         if (!lastText) return;
         const ext = lastText.getExtentOfChar(lastText.getNumberOfChars() - 1);
@@ -164,7 +166,6 @@ function initHeroMask() {
         const p = isReduced() ? 0 : progress();
         const vw = container.clientWidth;
         const vh = container.clientHeight;
-        updateOrigin();
 
         const z = clamp01(p / 0.75);
         // Exponential scale reads as a constant-speed zoom.
@@ -173,7 +174,13 @@ function initHeroMask() {
         const cx = lerp(origin.x, vw / 2, move);
         const cy = lerp(origin.y, vh / 2, move);
         const transform = `translate(${cx} ${cy}) scale(${s}) translate(${-origin.x} ${-origin.y})`;
-        zooms.forEach((g) => g.setAttribute("transform", transform));
+        // Once the mask is fully open the letters no longer matter: stop drawing them.
+        const open = z >= 1;
+        if (open !== wasOpen) {
+            wasOpen = open;
+            zooms.forEach((g) => (g.style.display = open ? "none" : ""));
+        }
+        if (!open) zooms.forEach((g) => g.setAttribute("transform", transform));
 
         // Near the end open the whole mask so the photo always fills the screen.
         maskOpen.setAttribute("opacity", String(clamp01((z - 0.7) / 0.3)));
@@ -224,8 +231,12 @@ function initHeroMask() {
         document.fonts.addEventListener("loadingdone", layout);
     });
 
+    // Width-only: phones fire resize while the URL bar slides, which must not re-layout mid-scroll.
     let resizeTimer;
+    let lastWidth = window.innerWidth;
     window.addEventListener("resize", () => {
+        if (window.innerWidth === lastWidth) return;
+        lastWidth = window.innerWidth;
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(layout, 120);
     });
