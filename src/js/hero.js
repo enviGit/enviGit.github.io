@@ -15,6 +15,8 @@ function initHeroMask() {
     const clamp01 = (v) => Math.max(0, Math.min(1, v));
     const lerp = (a, b, t) => a + (b - a) * t;
     const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    // Scroll progress at which the zoom is done; the card and fades come after it.
+    const ZOOM_END = 0.62;
     const isReduced = () => document.body.classList.contains("motion-reduced");
 
     // Scroll progress (0..1) through the pinned #home section. The range is
@@ -41,16 +43,12 @@ function initHeroMask() {
                     <g class="mask-zoom"><g class="mask-text-fill" fill="#fff"></g></g>
                     <rect class="mask-open" fill="#fff" opacity="0" />
                 </mask>
-                <linearGradient id="mask-fade" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0.55" stop-color="var(--bg-color)" stop-opacity="0" />
-                    <stop offset="1" stop-color="var(--bg-color)" stop-opacity="1" />
-                </linearGradient>
             </defs>
             <g mask="url(#name-mask)"><image class="mask-photo" preserveAspectRatio="none" /></g>
             <g class="mask-zoom mask-floor"><g class="mask-text-floor"></g></g>
-            <rect class="mask-bottom" fill="url(#mask-fade)" opacity="0" />
-            <rect class="mask-dim" fill="var(--bg-color)" opacity="0" />
         </svg>
+        <div class="mask-bottom"></div>
+        <div class="mask-dim"></div>
         <div class="mask-grain"></div>`;
     container.appendChild(stage);
 
@@ -61,7 +59,9 @@ function initHeroMask() {
     const floor = stage.querySelector(".mask-floor");
     const maskOpen = stage.querySelector(".mask-open");
     const photo = stage.querySelector(".mask-photo");
-    const rects = stage.querySelectorAll("rect");
+    const rects = svg.querySelectorAll("rect");
+    // The closing fades are plain divs: once the zoom is done the SVG is static
+    // and the browser stops re-rasterising it while they animate.
     const dim = stage.querySelector(".mask-dim");
     const bottom = stage.querySelector(".mask-bottom");
 
@@ -167,7 +167,7 @@ function initHeroMask() {
         const vw = container.clientWidth;
         const vh = container.clientHeight;
 
-        const z = clamp01(p / 0.75);
+        const z = clamp01(p / ZOOM_END);
         // Exponential scale reads as a constant-speed zoom.
         const s = Math.pow(maxScale, z * z);
         const move = easeInOut(clamp01(z * 1.4));
@@ -188,18 +188,21 @@ function initHeroMask() {
         // Slow push-in on the photo for depth.
         const ps = lerp(1.12, 1, z);
         photo.setAttribute("transform", `translate(${focus.x} ${focus.y}) scale(${ps}) translate(${-focus.x} ${-focus.y})`);
-        bottom.setAttribute("opacity", String(clamp01((p - 0.7) / 0.15)));
-        dim.setAttribute("opacity", String(clamp01((p - 0.86) / 0.14)));
-        copy.style.setProperty("--m", p.toFixed(3));
+        bottom.style.opacity = clamp01((p - 0.7) / 0.15).toFixed(3);
+        dim.style.opacity = clamp01((p - 0.9) / 0.1).toFixed(3);
+        // Direct opacity (no custom property): no style recalc of the whole copy subtree.
+        const copyOpacity = clamp01(1 - p * 6);
+        copy.style.opacity = copyOpacity.toFixed(3);
+        copy.style.visibility = copyOpacity > 0 ? "" : "hidden";
 
         if (card) {
             // In after the photo fills the screen, out before the fade to About.
-            const cardIn = clamp01((p - 0.55) / 0.12) * (1 - clamp01((p - 0.86) / 0.08));
+            const cardIn = clamp01((p - ZOOM_END) / 0.1) * (1 - clamp01((p - 0.88) / 0.07));
             card.style.setProperty("--t", cardIn.toFixed(3));
             card.style.opacity = cardIn.toFixed(3);
             card.classList.toggle("is-live", cardIn > 0.6);
             // Lines appear one by one, like commands being typed.
-            cardLines.forEach((line, i) => line.classList.toggle("on", p >= 0.6 + i * 0.022));
+            cardLines.forEach((line, i) => line.classList.toggle("on", p >= ZOOM_END + 0.02 + i * 0.02));
         }
     }
 

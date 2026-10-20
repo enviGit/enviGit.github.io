@@ -306,7 +306,7 @@
    ====================================================================== */
 
 html.hero-mask #home {
-    height: 260vh;
+    height: 300vh;
     overflow: clip;
 }
 
@@ -334,6 +334,7 @@ html.hero-mask body.motion-reduced #home {
 html.hero-mask .home-grid {
     display: block;
     height: 100%;
+    overflow: visible;
 }
 
 html.hero-mask .home-copy > .cmd-line {
@@ -359,7 +360,6 @@ html.hero-mask .home-copy {
     align-items: center;
     text-align: center;
     translate: -50% 0;
-    opacity: calc(1 - var(--m, 0) * 6);
 }
 
 html.hero-mask .hero-actions {
@@ -438,6 +438,22 @@ html.hero-mask .hero-terminal-body p.on {
     mix-blend-mode: lighten;
 }
 
+.mask-bottom,
+.mask-dim {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.mask-bottom {
+    background: linear-gradient(to bottom, transparent 55%, var(--bg-color));
+}
+
+.mask-dim {
+    background: var(--bg-color);
+}
+
 .mask-grain {
     position: absolute;
     inset: 0;
@@ -457,6 +473,19 @@ html.hero-mask .hero-terminal-body p.on {
 
     .mask-stage svg {
         transform: translateZ(0);
+    }
+
+    /* Flat card: no 3D layer, big shadow or ambient animation under the zoom. */
+    html.hero-mask .hero-terminal {
+        transform: none;
+        transform-style: flat;
+        will-change: auto;
+        box-shadow: none;
+    }
+
+    html.hero-mask #home::before {
+        animation: none;
+        will-change: auto;
     }
 
     html.hero-mask .glass-nav {

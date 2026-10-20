@@ -97,10 +97,15 @@ function initTextAnimation() {
 function initButtonEffects() {
     if (!isHoverSupported()) return;
 
-    const WAVE_TRANSITION = "clip-path .6s cubic-bezier(.25,.1,.25,1)";
-    // Reveal origin per edge: top, right, bottom, left.
-    const EDGE_ORIGINS = ["50% 0%", "100% 50%", "50% 100%", "0% 50%"];
-    const FULL = "150%";
+    // Reveal origin per edge: top, right, bottom, left. A circle reaches the far
+    // corners of a wide, short button much sooner from the top/bottom edge, so
+    // those edges get a smaller radius and a slower, softer curve.
+    const EDGES = [
+        { at: "50% 0%", r: "105%", t: "clip-path .9s cubic-bezier(.45,.05,.25,1)" },
+        { at: "100% 50%", r: "150%", t: "clip-path .6s cubic-bezier(.25,.1,.25,1)" },
+        { at: "50% 100%", r: "105%", t: "clip-path .9s cubic-bezier(.45,.05,.25,1)" },
+        { at: "0% 50%", r: "150%", t: "clip-path .6s cubic-bezier(.25,.1,.25,1)" },
+    ];
 
     function closestEdge(event, el) {
         const rect = el.getBoundingClientRect();
@@ -115,18 +120,20 @@ function initButtonEffects() {
     document.querySelectorAll(".wave").forEach((el) => {
         el.addEventListener("pointerenter", (event) => {
             if (event.pointerType === "touch") return;
+            const entered = EDGES[closestEdge(event, el)];
             // Jump (no transition) to a point on the entry edge, then grow to cover the button.
             el.style.setProperty("--wave-t", "none");
-            el.style.setProperty("--wave-at", EDGE_ORIGINS[closestEdge(event, el)]);
+            el.style.setProperty("--wave-at", entered.at);
             el.style.setProperty("--wave-r", "0%");
             el.offsetHeight; // force reflow
-            el.style.setProperty("--wave-t", WAVE_TRANSITION);
-            el.style.setProperty("--wave-r", FULL);
+            el.style.setProperty("--wave-t", entered.t);
+            el.style.setProperty("--wave-r", entered.r);
         });
         el.addEventListener("pointerleave", (event) => {
             if (event.pointerType === "touch") return;
-            el.style.setProperty("--wave-t", WAVE_TRANSITION);
-            el.style.setProperty("--wave-at", EDGE_ORIGINS[closestEdge(event, el)]);
+            const exit = EDGES[closestEdge(event, el)];
+            el.style.setProperty("--wave-t", exit.t);
+            el.style.setProperty("--wave-at", exit.at);
             el.style.setProperty("--wave-r", "0%");
         });
     });
