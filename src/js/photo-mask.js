@@ -58,6 +58,8 @@ const photoMask = (() => {
         let origin = { x: 0, y: 0 }; // centre of the stem the zoom goes through
         let maxScale = 1;
         let drawnZoom = -1;
+        let prints = []; // the text drawn once at a few sizes, smallest first
+        const box = { x: 0, y: 0, w: 0, h: 0 };
 
         const setFont = (px) => (ctx.font = `900 ${px}px Geist, system-ui, sans-serif`);
         const measure = (text) => ctx.measureText(text).width;
@@ -70,6 +72,32 @@ const photoMask = (() => {
                 const w = measure(char);
                 return { char, w, y, x: left + measure(text.slice(0, i + 1)) - w + spacing * i };
             });
+        }
+
+        // Drawing type at a new size every frame is slow in Safari, so the first part
+        // of the zoom only scales these pictures down.
+        function makePrints(dpr) {
+            const last = letters.at(-1);
+            box.x = Math.floor(Math.min(...letters.map((l) => l.x)) - fontSize * 0.1);
+            box.y = Math.floor(letters[0].y - fontSize);
+            box.w = Math.ceil(Math.max(...letters.map((l) => l.x + l.w)) + fontSize * 0.1) - box.x;
+            box.h = Math.ceil(last.y + fontSize * 0.3) - box.y;
+            const limit = Math.max(1, 4096 / (box.w * dpr));
+
+            prints = [1, 2, 4]
+                .filter((level) => level <= limit)
+                .map((level) => {
+                    const image = document.createElement("canvas");
+                    image.width = Math.round(box.w * dpr * level);
+                    image.height = Math.round(box.h * dpr * level);
+                    const print = image.getContext("2d");
+                    print.scale(dpr * level, dpr * level);
+                    print.translate(-box.x, -box.y);
+                    print.font = ctx.font;
+                    print.fillStyle = floor;
+                    letters.forEach(({ char, x, y }) => print.fillText(char, x, y));
+                    return { level, image };
+                });
         }
 
         // lines: [{ text, y }] with y as the baseline, stem: index of an "I" among all glyphs.
@@ -86,6 +114,7 @@ const photoMask = (() => {
             origin = { x: stem.x + stem.w / 2, y: stem.y - fontSize * 0.25 };
             // Enough scale for the stem (~0.2em wide) to cover the screen.
             maxScale = (Math.max(vw, vh) / (fontSize * 0.2)) * 1.3;
+            makePrints(dpr);
 
             // The face sits behind the first line.
             fitPhoto(vw, vh);
@@ -102,6 +131,12 @@ const photoMask = (() => {
             ctx.translate(cx, cy);
             ctx.scale(scale, scale);
             ctx.translate(-origin.x, -origin.y);
+            const print = prints.find(({ level }) => level >= scale);
+            if (print) {
+                ctx.drawImage(print.image, box.x, box.y, box.w, box.h);
+                ctx.restore();
+                return;
+            }
             letters.forEach(({ char, x, y, w }) => {
                 const left = cx + (x - origin.x) * scale;
                 const top = cy + (y - fontSize - origin.y) * scale;
@@ -111,7 +146,8 @@ const photoMask = (() => {
             ctx.restore();
         }
 
-        // Letters first, then the photo only where they were painted (source-in).
+        // Letters first, then the photo only where they were painted. source-atop and
+        // not source-in: Safari needs an extra full-screen buffer for the latter.
         function draw(zoom) {
             if (zoom === drawnZoom) return;
             drawnZoom = zoom;
@@ -132,7 +168,7 @@ const photoMask = (() => {
                 ctx.globalAlpha = clamp01((zoom - 0.9) / 0.1);
                 ctx.fillRect(0, 0, vw, vh);
                 ctx.globalAlpha = 1;
-                ctx.globalCompositeOperation = "source-in";
+                ctx.globalCompositeOperation = "source-atop";
             }
             // Slow push-in on the photo for depth.
             const push = lerp(1.12, 1, zoom);
