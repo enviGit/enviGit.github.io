@@ -165,6 +165,10 @@ function initTerminalSystem() {
                             projects: {
                                 type: "dir",
                                 children: {
+                                    "tft-live-overlay.txt": {
+                                        type: "file",
+                                        content: "Rust, Direct2D, OCR. A native overlay that follows a Teamfight Tactics match by itself.<br>https://github.com/enviGit/tft-live-overlay",
+                                    },
                                     "winget-portable.txt": {
                                         type: "file",
                                         content: "Rust, Tauri. A single-exe tool that scans and batch-updates Windows apps via Winget.<br>https://github.com/enviGit/winget-portable",
@@ -180,10 +184,6 @@ function initTerminalSystem() {
                                     "operation-deratization.txt": {
                                         type: "file",
                                         content: "Unity, C#. Low-poly battle royale FPS made by a 4-person team.<br>https://github.com/enviGit/OperationDeratization",
-                                    },
-                                    "pomodoro-timer.txt": {
-                                        type: "file",
-                                        content: "C#, WPF. Distraction-free .NET 10 timer with taskbar progress.<br>https://github.com/enviGit/PomodoroTimer",
                                     },
                                     "weather-prophet.txt": {
                                         type: "file",

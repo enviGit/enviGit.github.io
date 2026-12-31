@@ -191,12 +191,6 @@ body.light-mode .project-item:after {
     }
 }
 
-@property --a {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-}
-
 .project-item .card-glow {
     position: absolute;
     inset: 0;
@@ -204,27 +198,41 @@ body.light-mode .project-item:after {
     box-sizing: border-box;
     padding: 2px;
     border-radius: var(--radius);
-    background: conic-gradient(from var(--a), var(--accent) 0%, var(--accent) 40%, var(--glow-soft) 70%, var(--accent) 100%);
+    overflow: hidden;
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     mask-composite: exclude;
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent), transparent 60%));
     opacity: 0;
     pointer-events: none;
     transition: opacity .5s;
+}
+
+/* Turned as a whole, so the gradient is painted only once. */
+.project-item .card-glow:before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc((var(--card-w) + var(--card-h)) * .8);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: conic-gradient(var(--accent) 0%, var(--accent) 40%, var(--glow-soft) 70%, var(--accent) 100%);
     animation: spin-glow 3.5s linear infinite;
     animation-play-state: paused;
 }
 
 .project-item.is-front .card-glow {
     opacity: 1;
+}
+
+.project-item.is-front .card-glow:before {
     animation-play-state: running;
 }
 
 @keyframes spin-glow {
     to {
-        --a: 360deg;
+        rotate: 1turn;
     }
 }
 
@@ -503,7 +511,7 @@ body.light-mode .project-item.is-front .project-img img {
 .slider-dots {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
 }
 
 .slider-dot {
@@ -525,7 +533,7 @@ body.light-mode .slider-dot:not(.active) {
 .slider-dot:after {
     content: "";
     position: absolute;
-    inset: -12px -6px;
+    inset: -12px -8px;
 }
 
 .slider-dot.active {
@@ -534,9 +542,13 @@ body.light-mode .slider-dot:not(.active) {
     box-shadow: 0 0 10px color-mix(in srgb, var(--accent), transparent 50%);
 }
 
+/* Touch: the dots are too small to tap, so they only show the position. */
 @media (pointer: coarse) {
     .projects-slider-container {
         height: 100svh;
+    }
+    .slider-dots {
+        pointer-events: none;
     }
 }
 
@@ -566,12 +578,14 @@ body.light-mode .slider-dot:not(.active) {
 }
 
 @media (max-width: 768px) {
-    .projects-slider-container {
-        height: 100svh;
+    /* A whole card has to fit, even with the browser bars on a small phone. */
+    .projects-slider-container,
+    .projects-orbit-wrapper {
+        height: max(100svh, 650px);
     }
     .projects-orbit-wrapper {
         --header-top: calc(env(safe-area-inset-top) + 88px);
-        --stage-y: calc(50% + 20px);
+        --stage-y: calc(50% + clamp(20px, calc(45px - (100svh - 664px) * .16), 45px));
     }
     #projects .projects-header {
         padding: 0 16px;
@@ -579,7 +593,7 @@ body.light-mode .slider-dot:not(.active) {
     }
     .project-item {
         --card-w: min(300px, 78vw);
-        --card-h: min(440px, calc(100svh - 330px) );
+        --card-h: clamp(386px, calc(100svh - 270px), 440px);
         --radius: 20px;
     }
     .project-item .project-img {
@@ -601,17 +615,28 @@ body.light-mode .slider-dot:not(.active) {
     .project-item .hidden-content>div {
         gap: 10px;
     }
-    .slider-btn {
-        display: none;
+    /* Out of sight on phones, but still there for the keyboard and screen readers. */
+    .slider-btn:not(:focus-visible) {
+        width: 1px;
+        height: 1px;
+        border: 0;
+        clip-path: inset(50%);
+        pointer-events: none;
     }
     .slider-nav {
-        bottom: calc(92px + env(safe-area-inset-bottom));
+        bottom: calc(clamp(36px, calc(100svh - 678px), 92px) + env(safe-area-inset-bottom));
+        gap: 14px;
+    }
+    .slider-dots {
+        gap: 10px;
     }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-    .projects-slider-container {
-        height: 100svh;
+    /* Room for the title, a whole card and the dots, even if the screen is shorter. */
+    .projects-slider-container,
+    .projects-orbit-wrapper {
+        height: max(100svh, 388px);
     }
     .projects-orbit-wrapper {
         --header-top: calc(env(safe-area-inset-top) + 72px);
@@ -622,8 +647,8 @@ body.light-mode .slider-dot:not(.active) {
         letter-spacing: 1px;
     }
     .project-item {
-        --card-w: min(600px, 64vw);
-        --card-h: max(160px, calc(100svh - 170px) );
+        --card-w: min(600px, calc(100vw - 172px) );
+        --card-h: max(226px, calc(100svh - 170px) );
         --radius: 18px;
         flex-direction: row;
     }
@@ -650,7 +675,7 @@ body.light-mode .slider-dot:not(.active) {
         flex: 1 1 auto;
         justify-content: center;
         min-width: 0;
-        padding: 12px 18px 12px 4px;
+        padding: 8px 18px 8px 4px;
     }
     .project-info h3 {
         margin-bottom: 6px;
@@ -678,8 +703,16 @@ body.light-mode .slider-dot:not(.active) {
         padding: 6px 14px;
         font-size: max(1rem, 11px);
     }
-    .slider-btn {
-        display: none;
+    .project-item .project-source {
+        width: 36px;
+        height: 36px;
+    }
+    .slider-btn:not(:focus-visible) {
+        width: 1px;
+        height: 1px;
+        border: 0;
+        clip-path: inset(50%);
+        pointer-events: none;
     }
     .slider-nav {
         bottom: max(10px, env(safe-area-inset-bottom));

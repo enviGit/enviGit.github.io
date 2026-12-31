@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     safeInit(initYear);
     safeInit(initVisibility);
     safeInit(initHeroMask);
+    safeInit(initContactMask);
     safeInit(initTimeline);
     safeInit(initCopyEmail);
     safeInit(initScrollState);

@@ -3,6 +3,9 @@
 const isTouchDevice = () => window.matchMedia("(pointer: coarse)").matches;
 const isHoverSupported = () => window.matchMedia("(hover: hover)").matches;
 
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
 // Touch devices scroll the document natively; desktop scrolls <body> so the
 // custom scrollbar can replace the native one. The class is set in <head>.
 const isNativeScroll = () => document.documentElement.classList.contains("native-scroll");
@@ -99,27 +102,41 @@ function initVisibility() {
     });
 }
 
-// Fills the timeline line up to the middle of the viewport.
+// Fills the timeline line up to the middle of the viewport and lights up the
+// entries it has reached.
 function initTimeline() {
-    const section = document.querySelector("#timeline");
+    const timeline = document.querySelector(".timeline");
+    const line = document.querySelector(".timeline-line");
     const fill = document.querySelector(".timeline-line-fill");
-    if (!section || !fill) return;
+    if (!timeline || !line || !fill) return;
+    const entries = [...timeline.querySelectorAll(".timeline-item")];
 
     let ticking = false;
+    let onScreen = true;
     function update() {
-        const rect = section.getBoundingClientRect();
-        let progress = ((window.innerHeight / 2 - rect.top) / section.offsetHeight) * 100;
-        progress = Math.max(0, Math.min(100, progress));
-        fill.style.height = `${progress}%`;
+        // Measure the line itself: the section also holds the header and certificates.
+        const rect = line.getBoundingClientRect();
+        const filled = Math.max(0, Math.min(rect.height, window.innerHeight / 2 - rect.top));
+        const reached = entries.map((entry) => entry.offsetTop + entry.firstElementChild.offsetHeight / 2 <= filled);
+        fill.style.height = `${(filled / timeline.offsetHeight) * 100}%`;
+        entries.forEach((entry, i) => entry.classList.toggle("is-lit", reached[i]));
         ticking = false;
     }
 
-    onPageScroll(() => {
+    function requestUpdate() {
         if (!ticking) {
             window.requestAnimationFrame(update);
             ticking = true;
         }
+    }
+
+    onPageScroll(() => {
+        if (onScreen) requestUpdate();
     });
+    new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        requestUpdate();
+    }).observe(timeline);
     update();
 }
 

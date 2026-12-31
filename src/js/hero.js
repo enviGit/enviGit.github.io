@@ -1,7 +1,7 @@
 // Hero: the name is a window onto the photo.
-// An SVG mask made of the name reveals the photo. Scrolling through the pinned
-// hero zooms into the stem of the final "I" until the photo fills the screen,
-// the whoami card lands on it, then everything fades into About.
+// Scrolling through the pinned hero zooms into the stem of the final "I" until
+// the photo fills the screen and the whoami card lands on it. Then the photo
+// shrinks, regains its colour and docks into the avatar frame in About.
 // Enabled by the `hero-mask` class on <html> (set in <head>); without JS the
 // original hero layout stays.
 function initHeroMask() {
@@ -10,19 +10,22 @@ function initHeroMask() {
     const home = document.getElementById("home");
     const container = document.querySelector("#home .home");
     const copy = document.querySelector(".home-copy");
-    if (!home || !container || !copy) return;
+    const nav = document.querySelector(".glass-nav");
+    const avatar = document.querySelector(".about-img img");
+    if (!home || !container || !copy || !avatar) return;
 
-    const clamp01 = (v) => Math.max(0, Math.min(1, v));
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    // Scroll progress at which the zoom is done; the card and fades come after it.
+    const smooth = (t) => t * t * (3 - 2 * t);
+    // Scroll progress at which the zoom is done; the card and the flight come after it.
     const ZOOM_END = 0.62;
-    const isReduced = () => document.body.classList.contains("motion-reduced");
+    const FLIGHT_START = 0.95;
+    const DOCK_AT = 0.55; // avatar's place on screen when the photo lands
 
-    // Scroll progress (0..1) through the pinned #home section. The range is
-    // cached in layout(): innerHeight changes with the mobile URL bar mid-scroll.
+    // Cached in layout(): innerHeight changes with the mobile URL bar mid-scroll.
+    let vw = 0;
+    let vh = 0;
+    let homeTop = 0;
     let scrollRange = 0;
-    const progress = () => (scrollRange > 0 ? clamp01(-home.getBoundingClientRect().top / scrollRange) : 0);
+    const isStatic = () => scrollRange <= 0 || document.body.classList.contains("motion-reduced");
 
     // The whoami card lands on the full-screen photo near the end of the zoom.
     // initVisibility() writes inline opacity on elements visible at load, so the
@@ -31,174 +34,121 @@ function initHeroMask() {
     const cardLines = card ? [...card.querySelectorAll(".hero-terminal-body p")] : [];
     if (card) card.style.opacity = "0";
 
-    const NS = "http://www.w3.org/2000/svg";
-    const stage = document.createElement("div");
-    stage.className = "mask-stage";
-    stage.setAttribute("aria-hidden", "true");
-    stage.innerHTML = `
-        <svg xmlns="${NS}">
-            <defs>
-                <mask id="name-mask" maskUnits="userSpaceOnUse">
-                    <rect fill="#000" />
-                    <g class="mask-zoom"><g class="mask-text-fill" fill="#fff"></g></g>
-                    <rect class="mask-open" fill="#fff" opacity="0" />
-                </mask>
-            </defs>
-            <g mask="url(#name-mask)"><image class="mask-photo" preserveAspectRatio="none" /></g>
-            <g class="mask-zoom mask-floor"><g class="mask-text-floor"></g></g>
-        </svg>
-        <div class="mask-bottom"></div>
-        <div class="mask-dim"></div>
-        <div class="mask-grain"></div>`;
-    container.appendChild(stage);
+    const stage = photoMask.createStage(container);
+    const { frame } = stage;
+    const grain = document.createElement("div");
+    grain.className = "mask-grain";
+    grain.style.backgroundImage = `url("${makeGrain()}")`;
+    stage.element.appendChild(grain);
 
-    const svg = stage.querySelector("svg");
-    const zooms = stage.querySelectorAll(".mask-zoom");
-    const fillGroup = stage.querySelector(".mask-text-fill");
-    const floorGroup = stage.querySelector(".mask-text-floor");
-    const floor = stage.querySelector(".mask-floor");
-    const maskOpen = stage.querySelector(".mask-open");
-    const photo = stage.querySelector(".mask-photo");
-    const rects = svg.querySelectorAll("rect");
-    // The closing fades are plain divs: once the zoom is done the SVG is static
-    // and the browser stops re-rasterising it while they animate.
-    const dim = stage.querySelector(".mask-dim");
-    const bottom = stage.querySelector(".mask-bottom");
-
-    // Face position in the source photo (fractions of width / height).
-    const FACE = { x: 0.41, y: 0.37 };
-    const source = new Image();
-    let sourceReady = false;
-
-    let origin = { x: 0, y: 0 }; // zoom origin: the final "I" stem
-    let maxScale = 1;
-    let focus = { x: 0, y: 0 }; // where the face sits on screen
-    let nameBandY = 0; // vertical centre of the "PAWEŁ" letters
-    let lastText = null;
-    let wasOpen = false;
+    // The photo that flies to About: green duotone with the colour avatar on top.
+    const COLOUR_WIDTH = 320;
+    const { photo } = photoMask;
+    const flight = document.createElement("div");
+    flight.className = "hero-flight";
+    flight.setAttribute("aria-hidden", "true");
+    flight.appendChild(photo);
+    const colour = new Image();
+    colour.alt = "";
+    colour.decoding = "async";
+    flight.appendChild(colour);
+    document.body.appendChild(flight);
 
     // Small tileable noise texture for film grain.
     function makeGrain() {
         const c = document.createElement("canvas");
         c.width = c.height = 160;
-        const ctx = c.getContext("2d");
-        const data = ctx.createImageData(160, 160);
+        const grainCtx = c.getContext("2d");
+        const data = grainCtx.createImageData(160, 160);
         for (let i = 0; i < data.data.length; i += 4) {
             const v = (Math.random() * 255) | 0;
             data.data[i] = data.data[i + 1] = data.data[i + 2] = v;
             data.data[i + 3] = 255;
         }
-        ctx.putImageData(data, 0, 0);
+        grainCtx.putImageData(data, 0, 0);
         return c.toDataURL("image/png");
-    }
-    stage.querySelector(".mask-grain").style.backgroundImage = `url("${makeGrain()}")`;
-
-    function makeText(y, size, content) {
-        const t = document.createElementNS(NS, "text");
-        t.setAttribute("class", "mask-name");
-        t.setAttribute("x", "50%");
-        t.setAttribute("y", y);
-        t.setAttribute("text-anchor", "middle");
-        t.setAttribute("font-size", size);
-        t.textContent = content;
-        return t;
-    }
-
-    // Cover the viewport with ~15% spare so the face can sit inside "PAWEŁ".
-    function placePhoto(vw, vh) {
-        if (!sourceReady) return;
-        const scale = Math.max(vw / source.width, vh / source.height) * 1.15;
-        const w = source.width * scale;
-        const h = source.height * scale;
-        const x = Math.min(0, Math.max(vw - w, vw / 2 - w * FACE.x));
-        const y = Math.min(0, Math.max(vh - h, nameBandY - h * FACE.y));
-        photo.setAttribute("x", x);
-        photo.setAttribute("y", y);
-        photo.setAttribute("width", w);
-        photo.setAttribute("height", h);
-        focus = { x: x + w * FACE.x, y: y + h * FACE.y };
     }
 
     function layout() {
-        const vw = container.clientWidth;
-        const vh = container.clientHeight;
+        vw = container.clientWidth;
+        vh = container.clientHeight;
+        homeTop = home.offsetTop;
         scrollRange = home.offsetHeight - vh;
-        svg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
-        rects.forEach((r) => {
-            r.setAttribute("width", vw);
-            r.setAttribute("height", vh);
-        });
 
+        // Two lines of capitals, ~1.62em together, between the nav and the text below.
+        const GAP = 14;
+        const top = (nav ? nav.getBoundingClientRect().bottom : 0) + GAP;
+        const bottom = copy.offsetTop - GAP;
         // Measure the long line at 100px, then size it to 86% of the width.
-        fillGroup.textContent = "";
-        const probe = makeText(0, 100, "TROJAŃSKI");
-        fillGroup.appendChild(probe);
-        const size = Math.min((vw * 0.86 * 100) / probe.getComputedTextLength(), vh * 0.3);
-        const y1 = vh * 0.44;
-        const y2 = y1 + size * 0.9;
-        nameBandY = y1 - size * 0.36;
+        const longLine = stage.measureAt("TROJAŃSKI", 100) - 18;
+        const fontSize = Math.min((vw * 0.86 * 100) / longLine, vh * 0.3, Math.max(24, (bottom - top) / 1.62));
+        const y = Math.min(vh * 0.44, bottom - fontSize * 0.9);
 
-        // The same letters twice: once as the mask, once blended with "lighten"
-        // so dark parts of the photo never drop below a readable tone.
-        [fillGroup, floorGroup].forEach((group) => {
-            group.textContent = "";
-            group.appendChild(makeText(y1, size, "PAWEŁ"));
-            group.appendChild(makeText(y2, size, "TROJAŃSKI"));
+        stage.layout({
+            vw,
+            vh,
+            fontSize,
+            lines: [
+                { text: "PAWEŁ", y },
+                { text: "TROJAŃSKI", y: y + fontSize * 0.9 },
+            ],
+            stem: -1,
         });
-        lastText = fillGroup.querySelectorAll("text")[1];
-
-        placePhoto(vw, vh);
-        updateOrigin();
-        // Enough scale for the stem (~0.2em wide) to cover the screen.
-        maxScale = (Math.max(vw, vh) / (size * 0.2)) * 1.3;
+        settled = false;
         requestRender();
     }
 
-    // Measured in layout() (re-run on font swap), never per frame: getExtentOfChar forces layout.
-    function updateOrigin() {
-        if (!lastText) return;
-        const ext = lastText.getExtentOfChar(lastText.getNumberOfChars() - 1);
-        origin = { x: ext.x + ext.width / 2, y: ext.y + ext.height * 0.62 };
+    // Shrinks the full-screen photo into the avatar in About.
+    function fly(scrolled) {
+        const slot = avatar.getBoundingClientRect();
+        const travelled = scrolled - scrollRange * FLIGHT_START;
+        const remaining = slot.top + slot.height / 2 - vh * DOCK_AT;
+        const canFly = !isStatic() && photoMask.isReady();
+        const t = canFly ? clamp01(travelled / (travelled + remaining)) : 1;
+        const flying = t > 0 && t < 1;
+
+        flight.style.visibility = flying ? "visible" : "hidden";
+        stage.canvas.style.visibility = t > 0 && canFly ? "hidden" : "";
+        avatar.style.opacity = t < 1 ? "0" : "";
+        if (!flying) return;
+
+        const k = smooth(t);
+        // The avatar may still be below the fold, so aim where it will be.
+        const slotTop = slot.top - remaining * (1 - k);
+        // Same crop as object-fit: cover on the avatar.
+        const cover = Math.max(slot.width / frame.w, slot.height / frame.h);
+        const scale = lerp(1, cover, k);
+        const x = lerp(frame.x, slot.left + (slot.width - frame.w * cover) / 2, k);
+        const y = lerp(frame.y, slotTop + (slot.height - frame.h * cover) / 2, k);
+        const left = lerp(0, slot.left, k);
+        const top = lerp(0, slotTop, k);
+        flight.style.width = `${lerp(vw, slot.width, k)}px`;
+        flight.style.height = `${lerp(vh, slot.height, k)}px`;
+        flight.style.borderRadius = `${14 * k + 24 * Math.sin(Math.PI * k)}px`;
+        flight.style.transform = `translate(${left}px, ${top}px)`;
+        const shift = `translate(${x - left}px, ${y - top}px)`;
+        photo.style.transform = `${shift} scale(${scale})`;
+        colour.style.transform = `${shift} scale(${(scale * frame.w) / COLOUR_WIDTH})`;
+        colour.style.opacity = clamp01((t - 0.5) / 0.4).toFixed(3);
     }
 
     function render() {
         rafId = 0;
-        const p = isReduced() ? 0 : progress();
-        const vw = container.clientWidth;
-        const vh = container.clientHeight;
+        const scrolled = getScrollEl().scrollTop - homeTop;
+        const p = isStatic() ? 0 : clamp01(scrolled / scrollRange);
 
-        const z = clamp01(p / ZOOM_END);
-        // Exponential scale reads as a constant-speed zoom.
-        const s = Math.pow(maxScale, z * z);
-        const move = easeInOut(clamp01(z * 1.4));
-        const cx = lerp(origin.x, vw / 2, move);
-        const cy = lerp(origin.y, vh / 2, move);
-        const transform = `translate(${cx} ${cy}) scale(${s}) translate(${-origin.x} ${-origin.y})`;
-        // Once the mask is fully open the letters no longer matter: stop drawing them.
-        const open = z >= 1;
-        if (open !== wasOpen) {
-            wasOpen = open;
-            zooms.forEach((g) => (g.style.display = open ? "none" : ""));
-        }
-        if (!open) zooms.forEach((g) => g.setAttribute("transform", transform));
-
-        // Near the end open the whole mask so the photo always fills the screen.
-        maskOpen.setAttribute("opacity", String(clamp01((z - 0.7) / 0.3)));
-        floor.style.opacity = String(1 - clamp01(z * 2.5));
-        // Slow push-in on the photo for depth.
-        const ps = lerp(1.12, 1, z);
-        photo.setAttribute("transform", `translate(${focus.x} ${focus.y}) scale(${ps}) translate(${-focus.x} ${-focus.y})`);
-        bottom.style.opacity = clamp01((p - 0.7) / 0.15).toFixed(3);
-        dim.style.opacity = clamp01((p - 0.9) / 0.1).toFixed(3);
+        fly(scrolled);
+        stage.draw(clamp01(p / ZOOM_END));
+        grain.classList.toggle("is-off", p > 0.85);
         // Direct opacity (no custom property): no style recalc of the whole copy subtree.
         const copyOpacity = clamp01(1 - p * 6);
         copy.style.opacity = copyOpacity.toFixed(3);
         copy.style.visibility = copyOpacity > 0 ? "" : "hidden";
 
         if (card) {
-            // In after the photo fills the screen, out before the fade to About.
+            // In after the photo fills the screen, out before it flies to About.
             const cardIn = clamp01((p - ZOOM_END) / 0.1) * (1 - clamp01((p - 0.88) / 0.07));
-            card.style.setProperty("--t", cardIn.toFixed(3));
+            card.style.transform = `translateY(${(40 * (1 - cardIn)).toFixed(1)}px)`;
             card.style.opacity = cardIn.toFixed(3);
             card.classList.toggle("is-live", cardIn > 0.6);
             // Lines appear one by one, like commands being typed.
@@ -206,41 +156,47 @@ function initHeroMask() {
         }
     }
 
-    // Render only when something changed (scroll, resize, layout).
+    // Render only when something changed (scroll, resize, layout). Past About the
+    // hero is done, so the rest of the page scrolls without it.
     let rafId = 0;
+    let settled = false;
     function requestRender() {
+        const past = getScrollEl().scrollTop > homeTop + scrollRange + vh * 2.5;
+        if (past && settled) return;
+        settled = past;
         if (!rafId) rafId = requestAnimationFrame(render);
     }
 
-    // me-hero.webp: 2400px with the green duotone baked in.
-    source.src = "./assets/img/me-hero.webp";
-    // A failed photo or font must never leave the hero blank: lay out anyway.
-    Promise.all([
-        source
-            .decode()
-            .then(() => {
-                photo.setAttribute("href", source.src);
-                sourceReady = true;
-            })
-            .catch(() => {}),
-        // Measure only once Geist is really in use.
-        document.fonts
-            .load('900 100px "Geist"')
-            .then(() => document.fonts.ready)
-            .catch(() => {}),
-    ]).then(() => {
-        layout();
-        onPageScroll(requestRender);
-        document.fonts.addEventListener("loadingdone", layout);
-    });
+    // The flight reveals this tile, so skip its own fade-in.
+    if (!document.body.classList.contains("motion-reduced")) {
+        avatar.closest(".hidden")?.classList.remove("hidden");
+    }
 
-    // Width-only: phones fire resize while the URL bar slides, which must not re-layout mid-scroll.
-    let resizeTimer;
-    let lastWidth = window.innerWidth;
-    window.addEventListener("resize", () => {
-        if (window.innerWidth === lastWidth) return;
-        lastWidth = window.innerWidth;
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(layout, 120);
-    });
+    const showColour = () => (colour.src = avatar.currentSrc);
+    if (avatar.complete) showColour();
+    else avatar.addEventListener("load", showColour, { once: true });
+
+    // A failed photo or font must never leave the hero blank: lay out anyway.
+    document.fonts
+        .load('900 100px "Geist"')
+        .then(() => document.fonts.ready)
+        .catch(() => {})
+        .then(() => {
+            layout();
+            onPageScroll(requestRender);
+            document.fonts.addEventListener("loadingdone", layout);
+
+            // Ignore resizes that come only from the URL bar sliding.
+            let resizeTimer;
+            new ResizeObserver(() => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    const range = home.offsetHeight - container.clientHeight;
+                    if (container.clientWidth !== vw || container.clientHeight !== vh || range !== scrollRange) layout();
+                }, 120);
+            }).observe(home);
+            return photoMask.load();
+        })
+        .then(layout)
+        .catch(() => {});
 }

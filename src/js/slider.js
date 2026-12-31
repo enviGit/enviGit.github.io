@@ -1,7 +1,8 @@
 // 3D project carousel.
 // Desktop: the section is pinned (sticky) and vertical scroll drives the slides.
-// Mobile: horizontal drag / swipe with momentum. Buttons, dots and arrow keys
-// work everywhere. Positions are fractional; `current` eases toward `target`.
+// Mobile: horizontal drag / swipe with momentum. Buttons and arrow keys work
+// everywhere, dots only with a precise pointer. Positions are fractional;
+// `current` eases toward `target`.
 function initSlider() {
     const section = document.getElementById("projects");
     const container = document.querySelector(".projects-slider-container");
@@ -23,6 +24,7 @@ function initSlider() {
     let current = 0; // rendered position
     let target = 0; // where we are heading
     let frontIndex = -1;
+    const status = document.createElement("p");
     let spacing = 360; // px between neighbouring cards
     let rafId = 0;
     let snapTimer = 0;
@@ -45,8 +47,8 @@ function initSlider() {
     // ---------- Scroll mapping (pinned mode) ----------
 
     const scrollTop = () => document.body.scrollTop || document.documentElement.scrollTop || 0;
-    // Pinned only when the container is taller than the viewport (desktop CSS).
-    const isPinned = () => container.offsetHeight > window.innerHeight + 1;
+    // Pinned only when the container is taller than its sticky stage (desktop CSS).
+    const isPinned = () => container.offsetHeight > stage.offsetHeight + 1;
 
     function getTrack() {
         const rect = container.getBoundingClientRect();
@@ -82,6 +84,7 @@ function initSlider() {
 
     function goTo(index) {
         target = clamp(index, 0, lastIndex);
+        status.textContent = items[target].getAttribute("aria-label");
         if (isPinned()) scrollToSlide(target, false);
         requestRender();
     }
@@ -288,6 +291,15 @@ function initSlider() {
     stage.setAttribute("role", "region");
     stage.setAttribute("aria-roledescription", "carousel");
     stage.setAttribute("aria-label", "Highlighted projects");
+    // Read out only slides picked by the user, not the ones passed while scrolling.
+    status.className = "sr-only";
+    status.setAttribute("aria-live", "polite");
+    stage.appendChild(status);
+    // On touch the dots are a picture of the position, not controls.
+    if (isTouchDevice()) {
+        document.querySelector(".slider-dots")?.setAttribute("aria-hidden", "true");
+        dots.forEach((dot) => (dot.disabled = true));
+    }
     items.forEach((item, i) => {
         const title = item.querySelector("h3")?.textContent.trim() ?? "";
         item.setAttribute("role", "group");

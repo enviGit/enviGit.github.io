@@ -140,7 +140,6 @@ body.reduce-fx * {
 body.reduce-fx .glass-nav,
 body.reduce-fx .glass-card,
 body.reduce-fx .timeline-content,
-body.reduce-fx .contact-container,
 body.reduce-fx .glass-social-link,
 body.reduce-fx .social-tooltip,
 body.reduce-fx .slider-btn,
@@ -161,16 +160,20 @@ body.reduce-fx .timeline-content {
     background-color: var(--card-bg)!important;
 }
 
-body.reduce-fx .contact-container {
-    background: var(--card-bg)!important;
-}
-
 body.reduce-fx .project-item.is-front .project-info p {
     background: var(--card-bg)!important;
 }
 
 body.reduce-fx .skills-list:not(.hidden) span {
     animation-play-state: running!important;
+}
+
+/* One-shot animations: paused, they would freeze on the first frame. */
+body.reduce-fx .tech-tags li,
+body.reduce-fx .timeline-icon::before,
+body.motion-reduced .tech-tags li,
+body.motion-reduced .timeline-icon::before {
+    animation: none!important;
 }
 
 body.reduce-fx .btn-hover:hover::after,

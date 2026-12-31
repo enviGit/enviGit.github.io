@@ -31,7 +31,9 @@ A simulated terminal with a real command parser and virtual file system. Not a g
 - Drag to reposition, command history with arrow navigation
 
 ### 🎨 UI/UX & Animations
-- **Name-Mask Hero:** The name is an SVG mask over the photo. Scrolling the pinned hero zooms through the final "I" until the photo fills the screen, a `whoami` terminal card types itself in, then it fades into About. Static under reduced motion; without JS the classic hero layout stays. On touch devices the grain and blend layers are dropped to keep scrolling smooth.
+- **Name-Mask Hero:** The photo shows through the letters of the name, drawn on one canvas. Scrolling the pinned hero zooms through the final "I" until the photo fills the screen and a `whoami` terminal card types itself in. Then the photo shrinks, gets its colors back and lands in the About avatar. Static under reduced motion, and without JS the classic hero layout stays.
+- **Contact in Reverse:** The last section plays the hero backwards. The photo fills the screen and closes into the letters of "Let's stay in touch!"
+- **Timeline That Lights Up:** The line follows the scroll and switches on each icon as it gets there
 - **Bento Grid About:** Glass tiles for the bio and a grouped tech stack (languages, platforms, e-commerce, domain) with highlighted daily drivers
 - **Liquid Nav Pill:** The active-tab indicator stretches into a "bridge" spanning both the old and new tab before contracting into place, instead of a plain slide
 - **3D Project Slider:** Scroll-driven on desktop, swipe-driven on mobile with gesture intent detection, synced to real scroll position (dragging the slider no longer desyncs from the page scroll)
@@ -94,9 +96,11 @@ There are two copies of every stylesheet and script:
 │   │       ├── home.css
 │   │       └── projects.css
 │   └── js/
+│       ├── contact.js
 │       ├── hero.js
 │       ├── main.js
 │       ├── navigation.js
+│       ├── photo-mask.js
 │       ├── slider.js
 │       ├── terminal.js
 │       ├── ui-effects.js
@@ -133,15 +137,17 @@ There are two copies of every stylesheet and script:
 │   │   ├── me-small.webp
 │   │   ├── og-image.jpg
 │   │   ├── operationDeratization.webp
-│   │   ├── pomodoroTimer.webp
 │   │   ├── psCatch.webp
+│   │   ├── tftLiveOverlay.webp
 │   │   ├── vibrantIcons.webp
 │   │   ├── weatherProphet.webp
 │   │   └── wingetPortable.webp
 │   └── js/
+│       ├── contact.min.js
 │       ├── hero.min.js
 │       ├── main.min.js
 │       ├── navigation.min.js
+│       ├── photo-mask.min.js
 │       ├── slider.min.js
 │       ├── terminal.min.js
 │       ├── ui-effects.min.js

@@ -58,6 +58,20 @@
     transition: height .1s linear;
 }
 
+/* Glowing head of the line. */
+.timeline-line-fill::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--glow-soft);
+    box-shadow: 0 0 10px 2px var(--accent), 0 0 32px 6px color-mix(in srgb, var(--accent), transparent 55%);
+    transform: translate(-50%);
+}
+
 @keyframes timeline-flow {
     0% {
         background-position: 0 0;
@@ -92,11 +106,46 @@
     justify-content: center;
     z-index: 2;
     box-shadow: 0 0 15px color-mix(in srgb, var(--accent), transparent 80%);
-    transition: background-color .3s, box-shadow .3s, transform .3s cubic-bezier(.175, .885, .32, 1.275);
+    transition: background-color .3s, border-color .3s, box-shadow .3s, transform .3s cubic-bezier(.175, .885, .32, 1.275);
 }
 
 .timeline-icon svg.icon {
     transition: color .3s;
+}
+
+/* The line has reached this entry (initTimeline). */
+.timeline-item.is-lit .timeline-icon {
+    border-color: var(--accent);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--accent), transparent 55%), inset 0 0 14px color-mix(in srgb, var(--accent), transparent 75%);
+}
+
+.timeline-item.is-lit .timeline-icon svg.icon {
+    color: var(--accent);
+}
+
+.timeline-icon::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.timeline-item.is-lit .timeline-icon::before {
+    animation: icon-ping .9s ease-out;
+}
+
+@keyframes icon-ping {
+    0% {
+        opacity: .9;
+        transform: scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: scale(2);
+    }
 }
 
 .badge,
@@ -223,6 +272,13 @@ body.light-mode .timeline-content p {
     }
     body.light-mode .timeline-item:hover .timeline-content {
         box-shadow: inset 0 0 0 1px var(--accent), 0 8px 32px #00000014, inset 0 2px #ffffffd9, inset 0 -10px 16px -8px #0000000d;
+    }
+}
+
+/* End the line with the last card, not with the gap below it. */
+@media only screen and (max-width: 1024px) {
+    .timeline-line {
+        bottom: 60px;
     }
 }
 

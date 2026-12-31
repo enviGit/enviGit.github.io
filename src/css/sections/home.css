@@ -360,6 +360,7 @@ html.hero-mask .home-copy {
     align-items: center;
     text-align: center;
     translate: -50% 0;
+    will-change: opacity;
 }
 
 html.hero-mask .hero-actions {
@@ -368,15 +369,15 @@ html.hero-mask .hero-actions {
 
 /* whoami card over the full-screen photo (right side, the face is left). */
 html.hero-mask .hero-terminal-wrap {
-    --t: 0;
     display: flex;
     position: absolute;
     top: 50%;
     right: 7vw;
     z-index: 4;
     width: min(420px, 36vw);
-    opacity: var(--t);
-    translate: 0 calc(-50% + (1 - var(--t)) * 40px);
+    opacity: 0;
+    translate: 0 -50%;
+    will-change: transform, opacity;
     pointer-events: none;
 }
 
@@ -401,7 +402,7 @@ html.hero-mask .hero-terminal-body p.on {
         right: 50%;
         bottom: calc(10vh + env(safe-area-inset-bottom));
         width: min(420px, 88vw);
-        translate: 50% calc((1 - var(--t)) * 40px);
+        translate: 50% 0;
     }
 
     /* Compact on phones: role + status only, so the face stays visible. */
@@ -414,44 +415,62 @@ html.hero-mask .hero-terminal-body p.on {
     }
 }
 
+/* Landscape phones: the name, the text and the buttons share a short screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+    html.hero-mask .home-copy {
+        bottom: calc(18px + env(safe-area-inset-bottom));
+    }
+
+    html.hero-mask .hero-actions {
+        margin-top: 14px;
+    }
+}
+
+@media (max-height: 350px) and (orientation: landscape) {
+    html.hero-mask .hero-sub {
+        display: none;
+    }
+}
+
 .mask-stage {
     position: absolute;
     inset: 0;
     z-index: 1;
 }
 
-.mask-stage svg {
+.mask-stage canvas {
     display: block;
     width: 100%;
     height: 100%;
 }
 
-.mask-name {
-    font-family: Geist, system-ui, sans-serif;
-    font-weight: 900;
-    letter-spacing: -.02em;
-}
-
-/* Lifts the darkest parts of the photo inside the letters. */
-.mask-floor {
-    fill: #2c3c32;
-    mix-blend-mode: lighten;
-}
-
-.mask-bottom,
-.mask-dim {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
+/* The photo on its way from the hero to the avatar in About (hero.js). */
+.hero-flight {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    contain: strict;
+    overflow: hidden;
+    visibility: hidden;
     pointer-events: none;
+    will-change: transform;
 }
 
-.mask-bottom {
-    background: linear-gradient(to bottom, transparent 55%, var(--bg-color));
+.hero-flight canvas,
+.hero-flight img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform, opacity;
 }
 
-.mask-dim {
-    background: var(--bg-color);
+.hero-flight img {
+    width: 320px;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    opacity: 0;
 }
 
 .mask-grain {
@@ -461,18 +480,22 @@ html.hero-mask .hero-terminal-body p.on {
     opacity: .09;
     mix-blend-mode: overlay;
     background-size: 160px 160px;
+    transition: opacity .3s;
 }
 
-/* Touch devices: drop the expensive blend layers and heavy blur over the
+.mask-grain.is-off {
+    opacity: 0;
+}
+
+/* Touch devices: drop the grain, heavy blur and ambient animations around the
    animated hero so scrolling stays smooth. */
 @media (hover: none) {
-    .mask-grain,
-    .mask-floor {
+    .mask-grain {
         display: none;
     }
 
-    .mask-stage svg {
-        transform: translateZ(0);
+    html.hero-mask body::after {
+        animation: none;
     }
 
     /* Flat card: no 3D layer, big shadow or ambient animation under the zoom. */
